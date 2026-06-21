@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Pro — 把連結變成 QR Code</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f7;
+      color: #1d1d1f;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e5e5e5;
+      padding: 0 32px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header .logo { font-size: 22px; font-weight: 700; color: #4f46e5; }
+    header .tagline { font-size: 13px; color: #6b7280; }
+
+    /* ── Main ── */
+    main { max-width: 780px; margin: 0 auto; padding: 48px 24px 80px; }
+
+    /* ── Generator Card ── */
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 36px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+      margin-bottom: 32px;
+    }
+    .card h2 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+    .card .sub { font-size: 13px; color: #6b7280; margin-bottom: 24px; }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+    .input-row input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .input-row input:focus { border-color: #4f46e5; }
+    .input-row input::placeholder { color: #9ca3af; }
+
+    .btn {
+      padding: 12px 22px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: #4f46e5; color: #fff; }
+    .btn-primary:hover { opacity: .88; }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-sm { padding: 6px 14px; font-size: 13px; }
+    .btn-ghost { background: #f3f4f6; color: #374151; }
+    .btn-ghost:hover { background: #e5e7eb; }
+    .btn-danger { background: #fee2e2; color: #dc2626; }
+    .btn-danger:hover { background: #fecaca; }
+
+    /* ── QR Result ── */
+    #result {
+      display: none;
+      margin-top: 28px;
+      padding-top: 28px;
+      border-top: 1px solid #f3f4f6;
+      align-items: center;
+      gap: 28px;
+    }
+    #result.show { display: flex; }
+    #qr-img {
+      width: 160px;
+      height: 160px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      flex-shrink: 0;
+    }
+    .result-info { flex: 1; min-width: 0; }
+    .result-info .label { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+    .result-info .url-text {
+      font-size: 14px;
+      color: #374151;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 12px;
+    }
+    .result-info .short-link {
+      font-size: 14px;
+      color: #4f46e5;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .result-info .short-link:hover { text-decoration: underline; }
+    .result-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+    /* ── List ── */
+    .section-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: #ede9fe;
+      color: #4f46e5;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.04);
+    }
+    thead { background: #fafafa; }
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    td { padding: 14px 16px; border-bottom: 1px solid #f9fafb; font-size: 14px; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafafa; }
+
+    .qr-thumb { width: 48px; height: 48px; border-radius: 6px; border: 1px solid #e5e7eb; }
+    .url-cell { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #374151; }
+    .code-link { color: #4f46e5; text-decoration: none; font-weight: 500; }
+    .code-link:hover { text-decoration: underline; }
+    .date-cell { color: #9ca3af; font-size: 13px; }
+    .actions-cell { display: flex; gap: 6px; }
+
+    .empty {
+      text-align: center;
+      padding: 48px 24px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    .empty .icon { font-size: 40px; margin-bottom: 12px; }
+    .empty p { color: #6b7280; font-size: 14px; }
+
+    /* ── Modal ── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 28px;
+      width: 360px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.2);
+    }
+    .modal h3 { font-size: 17px; font-weight: 600; margin-bottom: 16px; }
+    .modal input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 16px;
+    }
+    .modal input:focus { border-color: #4f46e5; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1f2937;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0;
+      transition: opacity .2s, transform .2s;
+      pointer-events: none;
+      z-index: 200;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 520px) {
+      #result.show { flex-direction: column; align-items: flex-start; }
+      .input-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">🔲 QR Pro</span>
+  <span class="tagline">把任何連結變成 QR Code</span>
+</header>
+
+<main>
+
+  <!-- Generator -->
+  <div class="card">
+    <h2>產生 QR Code</h2>
+    <p class="sub">輸入網址，立即取得專屬 QR Code</p>
+
+    <div class="input-row">
+      <input id="url-input" type="text" placeholder="例如：https://google.com" maxlength="2048" />
+      <button class="btn btn-primary" id="generate-btn" onclick="generateQR()">產生</button>
+    </div>
+    <div id="char-count" style="font-size:12px;color:#9ca3af;margin-top:6px;">0 / 20</div>
+
+    <div id="result">
+      <img id="qr-img" src="" alt="QR Code" />
+      <div class="result-info">
+        <div class="label">原始網址</div>
+        <div class="url-text" id="result-url"></div>
+        <div class="label">掃描連結</div>
+        <a class="short-link" id="result-link" href="" target="_blank"></a>
+        <div class="result-actions">
+          <button class="btn btn-ghost btn-sm" onclick="downloadQR()">下載圖片</button>
+          <button class="btn btn-ghost btn-sm" onclick="copyLink()">複製連結</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- List -->
+  <div class="section-title">
+    我的 QR Code
+    <span class="badge" id="count-badge">0</span>
+  </div>
+  <div id="list-container"></div>
+
+</main>
+
+<!-- Edit Modal -->
+<div class="overlay" id="edit-overlay">
+  <div class="modal">
+    <h3>編輯網址</h3>
+    <input id="edit-input" type="text" placeholder="輸入新網址" maxlength="20" />
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" onclick="closeEdit()">取消</button>
+      <button class="btn btn-primary btn-sm" onclick="confirmEdit()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  const API = '';
+  let editingId = null;
+  let lastCreated = null;
+
+  // ── char counter ──
+  document.getElementById('url-input').addEventListener('input', function () {
+    document.getElementById('char-count').textContent = `${this.value.length} / 2048`;
+  });
+
+  document.getElementById('url-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') generateQR();
+  });
+
+  // ── Generate ──
+  async function generateQR() {
+    const url = document.getElementById('url-input').value.trim();
+    if (!url) return toast('請輸入網址');
+
+    const btn = document.getElementById('generate-btn');
+    btn.disabled = true;
+    btn.textContent = '產生中…';
+
+    try {
+      const res = await fetch(`${API}/qrcodes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        toast(err.message?.[0] ?? '產生失敗');
+        return;
+      }
+
+      const data = await res.json();
+      lastCreated = data;
+      showResult(data);
+      loadList();
+      toast('QR Code 已建立！');
+    } catch {
+      toast('無法連線到伺服器');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '產生';
+    }
+  }
+
+  function showResult(data) {
+    const shortUrl = `${window.location.origin}/r/${data.shortCode}`;
+    document.getElementById('qr-img').src = data.qrImage;
+    document.getElementById('result-url').textContent = data.url;
+    document.getElementById('result-link').href = shortUrl;
+    document.getElementById('result-link').textContent = shortUrl;
+    document.getElementById('result').classList.add('show');
+  }
+
+  function downloadQR() {
+    if (!lastCreated) return;
+    const a = document.createElement('a');
+    a.href = lastCreated.qrImage;
+    a.download = `qr-${lastCreated.shortCode}.png`;
+    a.click();
+  }
+
+  function copyLink() {
+    if (!lastCreated) return;
+    const link = `${window.location.origin}/r/${lastCreated.shortCode}`;
+    navigator.clipboard.writeText(link).then(() => toast('連結已複製！'));
+  }
+
+  // ── Load List ──
+  async function loadList() {
+    try {
+      const res = await fetch(`${API}/qrcodes`);
+      const list = await res.json();
+      document.getElementById('count-badge').textContent = list.length;
+      renderList(list);
+    } catch {
+      document.getElementById('list-container').innerHTML =
+        '<div class="empty"><div class="icon">⚠️</div><p>無法載入列表</p></div>';
+    }
+  }
+
+  function renderList(list) {
+    const container = document.getElementById('list-container');
+    if (list.length === 0) {
+      container.innerHTML = `
+        <div class="empty">
+          <div class="icon">🔲</div>
+          <p>還沒有 QR Code，在上方輸入網址來建立第一個吧！</p>
+        </div>`;
+      return;
+    }
+
+    const rows = list.map(item => {
+      const shortUrl = `${window.location.origin}/r/${item.shortCode}`;
+      const date = new Date(item.createdAt).toLocaleDateString('zh-TW');
+      return `
+        <tr>
+          <td><img class="qr-thumb" src="${item.qrImage}" alt="QR" /></td>
+          <td><span class="url-cell" title="${item.url}">${item.url}</span></td>
+          <td><a class="code-link" href="${shortUrl}" target="_blank">/r/${item.shortCode}</a></td>
+          <td class="date-cell">${date}</td>
+          <td class="actions-cell">
+            <button class="btn btn-ghost btn-sm" onclick="openEdit('${item.id}', '${item.url}')">編輯</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteQR('${item.id}')">刪除</button>
+          </td>
+        </tr>`;
+    }).join('');
+
+    container.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>QR</th>
+            <th>網址</th>
+            <th>短連結</th>
+            <th>建立日期</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+
+  // ── Edit ──
+  function openEdit(id, currentUrl) {
+    editingId = id;
+    document.getElementById('edit-input').value = currentUrl;
+    document.getElementById('edit-overlay').classList.add('show');
+    setTimeout(() => document.getElementById('edit-input').focus(), 50);
+  }
+
+  function closeEdit() {
+    editingId = null;
+    document.getElementById('edit-overlay').classList.remove('show');
+  }
+
+  async function confirmEdit() {
+    const url = document.getElementById('edit-input').value.trim();
+    if (!url) return toast('請輸入網址');
+
+    try {
+      const res = await fetch(`${API}/qrcodes/${editingId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        toast(err.message?.[0] ?? '更新失敗');
+        return;
+      }
+
+      closeEdit();
+      loadList();
+      toast('已更新！');
+    } catch {
+      toast('無法連線到伺服器');
+    }
+  }
+
+  // ── Delete ──
+  async function deleteQR(id) {
+    if (!confirm('確定要刪除這個 QR Code？')) return;
+
+    try {
+      await fetch(`${API}/qrcodes/${id}`, { method: 'DELETE' });
+      if (lastCreated?.id === id) {
+        lastCreated = null;
+        document.getElementById('result').classList.remove('show');
+      }
+      loadList();
+      toast('已刪除');
+    } catch {
+      toast('刪除失敗');
+    }
+  }
+
+  // ── Toast ──
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  // ── Close modal on overlay click ──
+  document.getElementById('edit-overlay').addEventListener('click', function (e) {
+    if (e.target === this) closeEdit();
+  });
+
+  // ── Init ──
+  loadList();
+</script>
+</body>
+</html>
